@@ -7,27 +7,66 @@ on:
 
 jobs:
   train:
+    name: Set up job
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: MLProject
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Run actions/checkout@v3
+        uses: actions/checkout@v3
 
-      - name: Setup Python
+      - name: Set Up Python 3.12.7
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.12.7"
 
-      - name: Install dependencies
+      - name: Check Env
+        run: |
+          python --version
+          pip --version
+          pwd
+          ls -la
+
+      - name: Install dependecies
         run: pip install mlflow==2.19.0 pandas==2.2.3 scikit-learn==1.5.2 numpy==2.1.3
 
-      - name: Run MLflow Project
+      - name: Run mlflow project
         run: mlflow run . --env-manager=local
+
+      - name: Get latest MLflow run_id
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          runs = []
+          for meta in Path("mlruns").glob("*/**/meta.yaml"):
+              run_id = None
+              start_time = "0"
+              for line in meta.read_text(encoding="utf-8").splitlines():
+                  if line.startswith("run_id:"):
+                      run_id = line.split(":", 1)[1].strip()
+                  elif line.startswith("start_time:"):
+                      start_time = line.split(":", 1)[1].strip()
+              if run_id:
+                  runs.append((start_time, run_id))
+
+          if not runs:
+              raise SystemExit("No MLflow run_id found")
+
+          latest_run_id = sorted(runs)[-1][1]
+          Path("latest_run_id.txt").write_text(latest_run_id, encoding="utf-8")
+          print(f"latest_run_id={latest_run_id}")
+          PY
 
       - name: Upload MLflow artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ihsg-mlruns
           path: MLProject/mlruns/
+
+      - name: Upload latest run_id
+        uses: actions/upload-artifact@v4
+        with:
+          name: latest-run-id
+          path: MLProject/latest_run_id.txt

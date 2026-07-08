@@ -1,0 +1,4 @@
+﻿MLProject/iris_preprocessing/
+MLProject/mlruns/
+__pycache__/
+*.pyc

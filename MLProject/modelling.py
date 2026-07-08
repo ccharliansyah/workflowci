@@ -1,4 +1,5 @@
 ﻿from pathlib import Path
+import os
 
 import mlflow
 import mlflow.sklearn
@@ -37,11 +38,7 @@ def load_data(data_dir: Path = DATA_DIR):
     )
 
 
-def train_model():
-    mlflow.set_tracking_uri((PROJECT_DIR / "mlruns").as_uri())
-    mlflow.set_experiment(EXPERIMENT_NAME)
-    mlflow.sklearn.autolog()
-
+def fit_and_evaluate():
     x_train, y_train, x_test, y_test = load_data()
     model = RandomForestClassifier(
         n_estimators=100,
@@ -51,15 +48,25 @@ def train_model():
         n_jobs=-1,
     )
 
-    with mlflow.start_run(run_name="ci_random_forest_ihsg"):
-        model.fit(x_train, y_train)
-        predictions = model.predict(x_test)
-        accuracy = accuracy_score(y_test, predictions)
-        report = classification_report(y_test, predictions)
-        print(f"Accuracy: {accuracy:.4f}")
-        print(report)
-
+    model.fit(x_train, y_train)
+    predictions = model.predict(x_test)
+    accuracy = accuracy_score(y_test, predictions)
+    report = classification_report(y_test, predictions)
+    print(f"Accuracy: {accuracy:.4f}")
+    print(report)
     return model
+
+
+def train_model():
+    mlflow.sklearn.autolog()
+
+    if os.environ.get("MLFLOW_RUN_ID"):
+        return fit_and_evaluate()
+
+    mlflow.set_tracking_uri((PROJECT_DIR / "mlruns").as_uri())
+    mlflow.set_experiment(EXPERIMENT_NAME)
+    with mlflow.start_run(run_name="ci_random_forest_ihsg"):
+        return fit_and_evaluate()
 
 
 if __name__ == "__main__":
